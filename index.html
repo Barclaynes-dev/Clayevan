@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CLAYEVAN — A Creative Darkroom</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,600;0,700;1,300;1,600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+  <style>
+    /* ============================================================
+       TOKENS
+    ============================================================ */
+    :root {
+      --void:        #0A0203;
+      --void-warm:   #0F0305;
+      --crimson:     #8B1A1A;
+      --crimson-dim: rgba(139,26,26,0.35);
+      --crimson-glow:rgba(139,26,26,0.12);
+      --parchment:   #E8E0D8;
+      --parchment-dim: rgba(232,224,216,0.45);
+      --film-base:   #0D0D0D;
+      --film-border: #1C1C1C;
+      --sprocket:    #050505;
+      --frame-num:   #2A2420;
+      --serif:       'Cormorant Garamond', serif;
+      --mono:        'Space Mono', monospace;
+    }
+
+    /* ============================================================
+       RESET
+    ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--void);
+      color: var(--parchment);
+      font-family: var(--mono);
+      cursor: none;
+    }
+
+    ::selection { background: var(--crimson); color: var(--parchment); }
+
+    /* ============================================================
+       CUSTOM CURSOR
+    ============================================================ */
+    #cursor {
+      position: fixed;
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--crimson);
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%);
+    }
+    #cursor.expand {
+      width: 24px; height: 24px;
+      opacity: 0.3;
+      border-radius: 50%;
+    }
+
+    /* ============================================================
+       FILM GRAIN OVERLAY
+    ============================================================ */
+    #grain {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      pointer-events: none;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+      background-repeat: repeat;
+      background-size: 128px 128px;
+      animation: grain-shift 0.5s steps(1) infinite;
+    }
+
+    @keyframes grain-shift {
+      0%   { background-position: 0 0; }
+      25%  { background-position: -30px 10px; }
+      50%  { background-position: 15px -20px; }
+      75%  { background-position: -10px 30px; }
+      100% { background-position: 20px -5px; }
+    }
+
+    /* ============================================================
+       INTRO SCREEN
+    ============================================================ */
+    #intro {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: var(--void);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+    }
+
+    /* Hanging bulb */
+    #bulb-wrap {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      opacity: 0;
+    }
+
+    #bulb-cord {
+      width: 1px;
+      height: 80px;
+      background: linear-gradient(to bottom, transparent, var(--frame-num));
+    }
+
+    #bulb {
+      width: 14px; height: 18px;
+      border-radius: 50% 50% 45% 45%;
+      background: radial-gradient(ellipse at 40% 35%, #C0392B, #8B1A1A 60%, #3D0A0A);
+      box-shadow: 0 0 18px 6px rgba(139,26,26,0.5), 0 0 60px 20px rgba(139,26,26,0.15);
+      animation: bulb-sway 4s ease-in-out infinite;
+      transform-origin: top center;
+    }
+
+    @keyframes bulb-sway {
+      0%, 100% { transform: rotate(-1.5deg); }
+      50%       { transform: rotate(1.5deg); }
+    }
+
+    /* Ambient bleed from bulb */
+    #bulb-bleed {
+      position: absolute;
+      top: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 600px;
+      height: 300px;
+      background: radial-gradient(ellipse at top, rgba(139,26,26,0.18) 0%, transparent 70%);
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    /* Brand name — develops like photo paper */
+    #intro-brand {
+      position: relative;
+      z-index: 1;
+      margin-top: 40px;
+    }
+
+    #intro-brand .brand-letter {
+      display: inline-block;
+      font-family: var(--serif);
+      font-size: clamp(3.5rem, 8vw, 7rem);
+      font-weight: 700;
+      letter-spacing: 0.35em;
+      color: var(--void);
+      /* develops from void-dark to parchment */
+      transition: color 0.4s ease;
+    }
+
+    #intro-tagline {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.35em;
+      color: transparent;
+      margin-top: 1rem;
+      text-align: center;
+    }
+
+    /* Red wash reveal overlay */
+    #intro-wash {
+      position: fixed;
+      inset: 0;
+      z-index: 190;
+      background: var(--crimson);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #skip-hint {
+      position: absolute;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 9px;
+      letter-spacing: 0.3em;
+      color: var(--frame-num);
+      opacity: 0;
+    }
+
+    /* ============================================================
+       MAIN DARKROOM
+    ============================================================ */
+    #darkroom {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* ============================================================
+       TOP BAND — atmosphere
+    ============================================================ */
+    #top-band {
+      height: 120px;
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      padding: 0 48px 16px;
+      flex-shrink: 0;
+    }
+
+    /* Ambient ceiling light */
+    #ceiling-light {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 1px;
+      height: 60px;
+      background: linear-gradient(to bottom, transparent, var(--frame-num));
+    }
+
+    #ceiling-bulb {
+      position: absolute;
+      top: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 10px; height: 14px;
+      border-radius: 50% 50% 45% 45%;
+      background: radial-gradient(ellipse at 40% 35%, #C0392B, #8B1A1A 60%, #3D0A0A);
+      box-shadow: 0 0 14px 4px rgba(139,26,26,0.45), 0 0 80px 30px rgba(139,26,26,0.1);
+      animation: bulb-sway 4s ease-in-out infinite;
+      transform-origin: top center;
+    }
+
+    #ceiling-bleed {
+      position: absolute;
+      top: 0;
+      left: 0; right: 0;
+      height: 200px;
+      background: radial-gradient(ellipse 60% 100% at 50% 0%, rgba(139,26,26,0.14) 0%, transparent 100%);
+      pointer-events: none;
+    }
+
+    /* Brand top-left */
+    #brand-mark {
+      font-family: var(--serif);
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.25em;
+      color: var(--parchment);
+    }
+
+    #brand-mark span {
+      color: var(--crimson);
+    }
+
+    /* Back link */
+    #back-link {
+      position: absolute;
+      right: 48px;
+      bottom: 16px;
+      font-size: 9px;
+      letter-spacing: 0.25em;
+      color: var(--parchment-dim);
+      text-decoration: none;
+      transition: color 0.3s;
+    }
+    #back-link:hover { color: var(--crimson); }
+    #back-link::before { content: '← '; }
+
+    /* ============================================================
+       FILMSTRIP BAND — middle
+    ============================================================ */
+    #strip-band {
+      height: 220px;
+      position: relative;
+      flex-shrink: 0;
+      overflow: visible;
+    }
+
+    /* Dark strip background */
+    #strip-track {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 100%;
+      background: var(--film-base);
+      border-top: 1px solid var(--film-border);
+      border-bottom: 1px solid var(--film-border);
+    }
+
+    /* Sprocket rows */
+    .sprocket-row {
+      position: absolute;
+      left: 0; right: 0;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      gap: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .sprocket-row.top { top: 0; }
+    .sprocket-row.bottom { bottom: 0; }
+
+    .sprocket-hole {
+      width: 18px; height: 14px;
+      border-radius: 3px;
+      background: var(--void);
+      border: 1px solid #1A1A1A;
+      flex-shrink: 0;
+      margin-right: 20px;
+    }
+
+    /* Draggable reel */
+    #reel {
+      position: absolute;
+      top: 28px;
+      left: 0;
+      height: calc(100% - 56px);
+      display: flex;
+      align-items: center;
+      gap: 0;
+      cursor: grab;
+      user-select: none;
+      will-change: transform;
+    }
+    #reel.grabbing { cursor: grabbing; }
+
+    /* Film frame */
+    .film-frame {
+      width: 240px;
+      height: 160px;
+      flex-shrink: 0;
+      position: relative;
+      border-left: 1px solid var(--film-border);
+      border-right: 1px solid var(--film-border);
+      overflow: hidden;
+      transition: filter 0.4s ease;
+    }
+
+    .frame-num {
+      position: absolute;
+      top: 6px; left: 8px;
+      font-size: 8px;
+      color: var(--frame-num);
+      letter-spacing: 0.15em;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .frame-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      opacity: 0.5;
+      transition: opacity 0.4s ease;
+      pointer-events: none;
+      filter: sepia(0.3) saturate(0.7);
+    }
+
+    .film-frame.active .frame-img {
+      opacity: 0.9;
+      filter: sepia(0) saturate(1);
+    }
+
+    .film-frame.active {
+      filter: drop-shadow(0 0 12px rgba(139,26,26,0.4));
+    }
+
+    /* Red tint on non-active */
+    .film-frame::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(139,26,26,0.15);
+      transition: opacity 0.4s ease;
+      pointer-events: none;
+    }
+    .film-frame.active::after { opacity: 0; }
+
+    /* Hover lift */
+    .film-frame:not(.active):hover {
+      filter: brightness(1.15);
+    }
+
+    /* Active frame indicator — thin red top border */
+    .film-frame.active::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: var(--crimson);
+      z-index: 3;
+    }
+
+    /* ============================================================
+       BOTTOM BAND — developed image + metadata
+    ============================================================ */
+    #bottom-band {
+      flex: 1;
+      display: flex;
+      align-items: flex-start;
+      padding: 32px 48px;
+      gap: 48px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Developed image */
+    #developed-wrap {
+      flex: 0 0 auto;
+      width: min(480px, 50vw);
+      aspect-ratio: 16/9;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #developed-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transform: scaleY(0);
+      transform-origin: center;
+      opacity: 0;
+      filter: sepia(0.6) saturate(0.5);
+    }
+
+    /* Red tint that fades as image develops */
+    #develop-tint {
+      position: absolute;
+      inset: 0;
+      background: rgba(139,26,26,0.6);
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    /* Corner marks — darkroom registration */
+    .corner-mark {
+      position: absolute;
+      width: 10px; height: 10px;
+      border-color: var(--crimson);
+      border-style: solid;
+      opacity: 0.5;
+    }
+    .corner-mark.tl { top: 0; left: 0; border-width: 1px 0 0 1px; }
+    .corner-mark.tr { top: 0; right: 0; border-width: 1px 1px 0 0; }
+    .corner-mark.bl { bottom: 0; left: 0; border-width: 0 0 1px 1px; }
+    .corner-mark.br { bottom: 0; right: 0; border-width: 0 1px 1px 0; }
+
+    /* ============================================================
+       METADATA — beside developed image
+    ============================================================ */
+    #metadata {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.8rem;
+      padding-top: 4px;
+      overflow: hidden;
+    }
+
+    .meta-eyebrow {
+      font-size: 9px;
+      letter-spacing: 0.35em;
+      color: var(--crimson);
+      opacity: 0;
+    }
+
+    .meta-title {
+      font-family: var(--serif);
+      font-size: clamp(1.6rem, 3vw, 2.8rem);
+      font-weight: 700;
+      line-height: 1.05;
+      color: var(--parchment);
+      opacity: 0;
+    }
+
+    .meta-intent {
+      font-size: 11px;
+      line-height: 1.9;
+      color: var(--parchment-dim);
+      border-left: 1px solid var(--crimson);
+      padding-left: 1rem;
+      opacity: 0;
+      max-width: 40ch;
+    }
+
+    .meta-palette-label {
+      font-size: 9px;
+      letter-spacing: 0.3em;
+      color: var(--crimson);
+      opacity: 0;
+      margin-bottom: 8px;
+    }
+
+    .meta-palette {
+      display: flex;
+      gap: 0;
+      height: 28px;
+      opacity: 0;
+    }
+
+    .meta-swatch {
+      flex: 1;
+      height: 100%;
+      position: relative;
+    }
+    .meta-swatch::after {
+      content: attr(data-hex);
+      position: absolute;
+      bottom: -16px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 7px;
+      letter-spacing: 0.08em;
+      color: var(--frame-num);
+      white-space: nowrap;
+    }
+
+    .meta-fonts-label {
+      font-size: 9px;
+      letter-spacing: 0.3em;
+      color: var(--crimson);
+      opacity: 0;
+      margin-top: 18px;
+    }
+
+    .meta-font-item {
+      font-size: 11px;
+      color: var(--parchment-dim);
+      letter-spacing: 0.08em;
+      opacity: 0;
+    }
+
+    /* ============================================================
+       STRIP POSITION HINT — bottom of strip
+    ============================================================ */
+    #strip-hint {
+      position: absolute;
+      bottom: -24px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 8px;
+      letter-spacing: 0.3em;
+      color: var(--parchment-dim);
+      opacity: 0.4;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    /* ============================================================
+       DRAG INSTRUCTION — fades after first drag
+    ============================================================ */
+    #drag-hint {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 9px;
+      letter-spacing: 0.3em;
+      color: var(--parchment-dim);
+      opacity: 0;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* ============================================================
+       PIECE COUNTER
+    ============================================================ */
+    #piece-counter {
+      position: absolute;
+      right: 48px;
+      bottom: 24px;
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      color: var(--crimson);
+      opacity: 0.7;
+    }
+
+    /* ============================================================
+       INTRO WASH
+    ============================================================ */
+    #intro-wash {
+      position: fixed;
+      inset: 0;
+      z-index: 190;
+      background: var(--crimson);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* ============================================================
+       REDUCED MOTION
+    ============================================================ */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Cursor -->
+  <div id="cursor"></div>
+
+  <!-- Film grain -->
+  <div id="grain"></div>
+
+  <!-- Intro wash overlay -->
+  <div id="intro-wash"></div>
+
+  <!-- ============================================================
+       INTRO
+  ============================================================ -->
+  <div id="intro">
+    <div id="bulb-wrap">
+      <div id="bulb-cord"></div>
+      <div id="bulb"></div>
+    </div>
+    <div id="bulb-bleed"></div>
+
+    <div id="intro-brand">
+      <span class="brand-letter" id="bl-C">C</span><span class="brand-letter" id="bl-L">L</span><span class="brand-letter" id="bl-A">A</span><span class="brand-letter" id="bl-Y">Y</span><span class="brand-letter" id="bl-E">E</span><span class="brand-letter" id="bl-V">V</span><span class="brand-letter" id="bl-A2">A</span><span class="brand-letter" id="bl-N">N</span>
+    </div>
+    <div id="intro-tagline">// a creative darkroom</div>
+
+    <div id="skip-hint">press any key to enter</div>
+  </div>
+
+  <!-- ============================================================
+       MAIN DARKROOM
+  ============================================================ -->
+  <div id="darkroom">
+
+    <!-- TOP BAND -->
+    <div id="top-band">
+      <div id="ceiling-bleed"></div>
+      <div id="ceiling-light"></div>
+      <div id="ceiling-bulb"></div>
+
+      <div id="brand-mark">CLAY<span>EVAN</span></div>
+      <a href="https://barclaynes-dev.github.io/" id="back-link" target="_blank">BARCLAYNES</a>
+    </div>
+
+    <!-- FILMSTRIP BAND -->
+    <div id="strip-band">
+      <div id="strip-track">
+        <!-- Sprocket holes top -->
+        <div class="sprocket-row top" id="sprockets-top"></div>
+        <!-- Sprocket holes bottom -->
+        <div class="sprocket-row bottom" id="sprockets-bottom"></div>
+      </div>
+
+      <!-- Draggable reel -->
+      <div id="reel"></div>
+
+      <div id="strip-hint">— drag to navigate —</div>
+    </div>
+
+    <!-- BOTTOM BAND -->
+    <div id="bottom-band">
+      <div id="developed-wrap">
+        <img id="developed-img" src="" alt="" />
+        <div id="develop-tint"></div>
+        <div class="corner-mark tl"></div>
+        <div class="corner-mark tr"></div>
+        <div class="corner-mark bl"></div>
+        <div class="corner-mark br"></div>
+      </div>
+
+      <div id="metadata">
+        <p class="meta-eyebrow" id="meta-eyebrow"></p>
+        <h2 class="meta-title" id="meta-title"></h2>
+        <p class="meta-intent" id="meta-intent"></p>
+        <div>
+          <p class="meta-palette-label" id="meta-palette-label">// PALETTE</p>
+          <div class="meta-palette" id="meta-palette"></div>
+        </div>
+        <div style="margin-top: 28px;">
+          <p class="meta-fonts-label" id="meta-fonts-label">// TYPEFACES</p>
+          <div id="meta-fonts"></div>
+        </div>
+      </div>
+
+      <div id="piece-counter"></div>
+    </div>
+
+  </div><!-- /#darkroom -->
+
+  <script>
+  /* ============================================================
+     DATA — add your design pieces here
+  ============================================================ */
+  const pieces = [
+    {
+      title:   "Brand Identity Study",
+      type:    "Brand Identity",
+      year:    "2025",
+      intent:  "A typographic identity built on tension between serif weight and negative space. The mark reads at any scale.",
+      palette: ["#0A0203","#8B1A1A","#E8E0D8","#2A1F1F"],
+      fonts:   ["Cormorant Garamond", "Space Mono"],
+      image:   "https://picsum.photos/seed/clay01/800/500"
+    },
+    {
+      title:   "Editorial Layout",
+      type:    "Print Design",
+      year:    "2025",
+      intent:  "A magazine spread concept exploring how photography and type can share the same visual weight without competing.",
+      palette: ["#1A1A2E","#E94560","#FFFFFF","#16213E"],
+      fonts:   ["Playfair Display", "Inter"],
+      image:   "https://picsum.photos/seed/clay02/800/500"
+    },
+    {
+      title:   "Poster Series",
+      type:    "Graphic Design",
+      year:    "2025",
+      intent:  "Three posters exploring motion, stillness, and the space between — each one a single composition with no decoration.",
+      palette: ["#F5F0E8","#1C1C1C","#D4A853","#8B7355"],
+      fonts:   ["Bebas Neue", "Helvetica Neue"],
+      image:   "https://picsum.photos/seed/clay03/800/500"
+    },
+    {
+      title:   "UI Color System",
+      type:    "UI Design",
+      year:    "2025",
+      intent:  "A dark interface palette built from first principles — not from existing design system defaults. Every value earns its presence.",
+      palette: ["#080808","#E07B2F","#EDE8DF","#1A1A1A"],
+      fonts:   ["Space Mono", "Cormorant Garamond"],
+      image:   "https://picsum.photos/seed/clay04/800/500"
+    },
+    {
+      title:   "Visual Research",
+      type:    "Exploration",
+      year:    "2025",
+      intent:  "A collection of visual references and studies that inform how atmosphere is built before a single pixel is placed.",
+      palette: ["#0D1117","#58A6FF","#F0F6FC","#21262D"],
+      fonts:   ["JetBrains Mono", "Newsreader"],
+      image:   "https://picsum.photos/seed/clay05/800/500"
+    }
+  ];
+
+  /* ============================================================
+     STATE
+  ============================================================ */
+  let activeIndex   = 0;
+  let isDragging    = false;
+  let startX        = 0;
+  let currentX      = 0;
+  let reelX         = 0;
+  let targetReelX   = 0;
+  let velocity      = 0;
+  let lastX         = 0;
+  let raf           = null;
+  let introComplete = false;
+  let hasDragged    = false;
+  const FRAME_W     = 240;
+  const FRAME_GAP   = 0;
+  const FRAME_STEP  = FRAME_W + FRAME_GAP;
+
+  /* ============================================================
+     BUILD SPROCKET HOLES
+  ============================================================ */
+  function buildSprockets() {
+    const count = Math.ceil(window.innerWidth / 38) + 4;
+    ["sprockets-top","sprockets-bottom"].forEach(id => {
+      const row = document.getElementById(id);
+      for (let i = 0; i < count; i++) {
+        const hole = document.createElement("div");
+        hole.className = "sprocket-hole";
+        row.appendChild(hole);
+      }
+    });
+  }
+
+  /* ============================================================
+     BUILD REEL FRAMES
+  ============================================================ */
+  function buildReel() {
+    const reel = document.getElementById("reel");
+
+    // Offset so first frame centers on screen
+    const offset = window.innerWidth / 2 - FRAME_W / 2;
+    reel.style.paddingLeft  = offset + "px";
+    reel.style.paddingRight = offset + "px";
+
+    pieces.forEach((p, i) => {
+      const frame = document.createElement("div");
+      frame.className = "film-frame" + (i === 0 ? " active" : "");
+      frame.dataset.index = i;
+      frame.innerHTML = `
+        <span class="frame-num">0${i + 1}A</span>
+        <img class="frame-img" src="${p.image}" alt="${p.title}" draggable="false" />
+      `;
+      frame.addEventListener("click", () => {
+        if (!isDragging) snapToIndex(i);
+      });
+      reel.appendChild(frame);
+    });
+
+    reelX = 0;
+    targetReelX = 0;
+    reel.style.transform = `translateX(0px)`;
+  }
+
+  /* ============================================================
+     SNAP TO INDEX
+  ============================================================ */
+  function snapToIndex(idx, instant = false) {
+    if (idx < 0) idx = 0;
+    if (idx >= pieces.length) idx = pieces.length - 1;
+
+    activeIndex = idx;
+    targetReelX = -(idx * FRAME_STEP);
+
+    // Update active frame
+    document.querySelectorAll(".film-frame").forEach((f, i) => {
+      f.classList.toggle("active", i === idx);
+    });
+
+    // Update counter
+    document.getElementById("piece-counter").textContent =
+      `0${idx + 1} / 0${pieces.length}`;
+
+    if (instant) {
+      reelX = targetReelX;
+      document.getElementById("reel").style.transform = `translateX(${reelX}px)`;
+    }
+
+    // Trigger develop animation
+    developPiece(idx);
+  }
+
+  /* ============================================================
+     DEVELOP ANIMATION
+  ============================================================ */
+  let developTL = null;
+
+  function developPiece(idx) {
+    const piece = pieces[idx];
+    const img   = document.getElementById("developed-img");
+    const tint  = document.getElementById("develop-tint");
+
+    if (developTL) developTL.kill();
+    developTL = gsap.timeline();
+
+    // Reset
+    developTL
+      .set(img,  { scaleY: 0, opacity: 0, filter: "sepia(0.8) saturate(0.3)" })
+      .set(tint, { opacity: 0.7 })
+      .set(".meta-eyebrow, .meta-title, .meta-intent, .meta-palette-label, .meta-palette, .meta-fonts-label, .meta-font-item",
+           { opacity: 0 })
+
+    // Set new image src
+    img.src = piece.image;
+
+    // Develop — image grows from center
+    developTL
+      .to(img, { scaleY: 1, duration: 0.7, ease: "power2.out" }, 0.1)
+      .to(img, { opacity: 1, duration: 0.5, ease: "power1.out" }, 0.15)
+      .to(img, { filter: "sepia(0) saturate(1)", duration: 0.8, ease: "power1.inOut" }, 0.4)
+      .to(tint, { opacity: 0, duration: 0.9, ease: "power1.out" }, 0.2)
+
+    // Print metadata
+    .call(() => {
+      document.getElementById("meta-eyebrow").textContent =
+        `// ${piece.type.toUpperCase()} — ${piece.year}`;
+      document.getElementById("meta-title").textContent  = piece.title;
+      document.getElementById("meta-intent").textContent = piece.intent;
+
+      // Palette
+      const strip = document.getElementById("meta-palette");
+      strip.innerHTML = piece.palette
+        .map(h => `<div class="meta-swatch" style="background:${h};" data-hex="${h}"></div>`)
+        .join("");
+
+      // Fonts
+      const fontsEl = document.getElementById("meta-fonts");
+      fontsEl.innerHTML = piece.fonts
+        .map(f => `<div class="meta-font-item">${f}</div>`)
+        .join("");
+    }, null, 0.5)
+
+    .to(".meta-eyebrow",       { opacity: 1, duration: 0.4 }, 0.55)
+    .to(".meta-title",         { opacity: 1, duration: 0.5 }, 0.65)
+    .to(".meta-intent",        { opacity: 1, duration: 0.5 }, 0.78)
+    .to(".meta-palette-label", { opacity: 1, duration: 0.3 }, 0.88)
+    .to(".meta-palette",       { opacity: 1, duration: 0.3 }, 0.92)
+    .to(".meta-fonts-label",   { opacity: 1, duration: 0.3 }, 0.96)
+    .to(".meta-font-item",     { opacity: 1, duration: 0.3, stagger: 0.1 }, 1.0);
+  }
+
+  /* ============================================================
+     MOMENTUM LOOP
+  ============================================================ */
+  function momentumLoop() {
+    if (!isDragging) {
+      // Ease toward target
+      const diff = targetReelX - reelX;
+      reelX += diff * 0.1;
+
+      // Snap when close enough
+      if (Math.abs(diff) < 0.5) {
+        reelX = targetReelX;
+      }
+    } else {
+      reelX = currentX;
+    }
+
+    document.getElementById("reel").style.transform = `translateX(${reelX}px)`;
+    raf = requestAnimationFrame(momentumLoop);
+  }
+
+  /* ============================================================
+     DRAG EVENTS
+  ============================================================ */
+  function initDrag() {
+    const reel = document.getElementById("reel");
+
+    // Mouse
+    reel.addEventListener("mousedown", e => {
+      isDragging = true;
+      startX = e.clientX - reelX;
+      lastX  = e.clientX;
+      reel.classList.add("grabbing");
+      velocity = 0;
+    });
+
+    window.addEventListener("mousemove", e => {
+      if (!isDragging) return;
+      velocity   = e.clientX - lastX;
+      lastX      = e.clientX;
+      currentX   = e.clientX - startX;
+
+      if (!hasDragged) {
+        hasDragged = true;
+        gsap.to("#strip-hint", { opacity: 0, duration: 0.4 });
+      }
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (!isDragging) return;
+      isDragging = false;
+      document.getElementById("reel").classList.remove("grabbing");
+
+      // Apply momentum then find nearest frame
+      reelX += velocity * 3;
+      const nearest = Math.round(-reelX / FRAME_STEP);
+      snapToIndex(nearest);
+    });
+
+    // Touch
+    reel.addEventListener("touchstart", e => {
+      isDragging = true;
+      startX = e.touches[0].clientX - reelX;
+      lastX  = e.touches[0].clientX;
+      velocity = 0;
+    }, { passive: true });
+
+    window.addEventListener("touchmove", e => {
+      if (!isDragging) return;
+      velocity = e.touches[0].clientX - lastX;
+      lastX    = e.touches[0].clientX;
+      currentX = e.touches[0].clientX - startX;
+    }, { passive: true });
+
+    window.addEventListener("touchend", () => {
+      if (!isDragging) return;
+      isDragging = false;
+      reelX += velocity * 3;
+      const nearest = Math.round(-reelX / FRAME_STEP);
+      snapToIndex(nearest);
+    });
+
+    // Arrow keys
+    window.addEventListener("keydown", e => {
+      if (!introComplete) return;
+      if (e.key === "ArrowRight") snapToIndex(activeIndex + 1);
+      if (e.key === "ArrowLeft")  snapToIndex(activeIndex - 1);
+    });
+  }
+
+  /* ============================================================
+     CURSOR
+  ============================================================ */
+  function initCursor() {
+    const cur = document.getElementById("cursor");
+    window.addEventListener("mousemove", e => {
+      gsap.to(cur, { x: e.clientX, y: e.clientY, duration: 0.1, ease: "none" });
+    });
+    document.querySelectorAll("a, .film-frame, #reel").forEach(el => {
+      el.addEventListener("mouseenter", () => cur.classList.add("expand"));
+      el.addEventListener("mouseleave", () => cur.classList.remove("expand"));
+    });
+  }
+
+  /* ============================================================
+     INTRO SEQUENCE
+  ============================================================ */
+  function runIntro() {
+    const tl = gsap.timeline();
+
+    // 1. Bulb flickers on
+    tl.to("#bulb-wrap", { opacity: 1, duration: 0 }, 0.3)
+      .to("#bulb-wrap", { opacity: 0, duration: 0.08 }, 0.5)
+      .to("#bulb-wrap", { opacity: 1, duration: 0 }, 0.65)
+      .to("#bulb-wrap", { opacity: 0, duration: 0.05 }, 0.72)
+      .to("#bulb-wrap", { opacity: 1, duration: 0 }, 0.8)
+
+    // 2. Bleed spreads
+      .to("#bulb-bleed", { opacity: 1, duration: 1.2, ease: "power2.out" }, 0.85)
+
+    // 3. Brand letters develop — each one darkens from void to parchment unevenly
+      .to(".brand-letter", {
+        color: "var(--parchment)",
+        duration: 0.6,
+        stagger: { each: 0.07, from: "random" },
+        ease: "power1.inOut"
+      }, 1.2)
+
+    // 4. Tagline
+      .to("#intro-tagline", {
+        color: "var(--parchment-dim)",
+        duration: 0.6
+      }, 1.9)
+
+    // 5. Skip hint
+      .to("#skip-hint", { opacity: 1, duration: 0.4 }, 2.3)
+
+    // 6. Red wash floods
+      .to("#intro-wash", { opacity: 1, duration: 0.4, ease: "power2.in" }, 3.6)
+
+    // 7. Wash pulls back — darkroom revealed
+      .add(() => {
+        document.getElementById("darkroom").style.pointerEvents = "all";
+        gsap.to("#darkroom", { opacity: 1, duration: 0 });
+      }, 4.0)
+      .to("#intro-wash", { opacity: 0, duration: 0.6, ease: "power2.out" }, 4.05)
+      .to("#intro", { opacity: 0, duration: 0.3 }, 4.1)
+      .add(() => {
+        document.getElementById("intro").style.display = "none";
+        introComplete = true;
+        // Show drag hint
+        gsap.to("#strip-hint", { opacity: 0.4, duration: 0.6, delay: 0.5 });
+      }, 4.4);
+
+    // Allow skip after 2s
+    let skipped = false;
+    function skipIntro() {
+      if (skipped || tl.time() < 2) return;
+      skipped = true;
+      tl.progress(1);
+    }
+    window.addEventListener("keydown",  skipIntro, { once: true });
+    window.addEventListener("mousedown", skipIntro, { once: true });
+  }
+
+  /* ============================================================
+     INIT
+  ============================================================ */
+  window.addEventListener("DOMContentLoaded", () => {
+    buildSprockets();
+    buildReel();
+    initDrag();
+    initCursor();
+    momentumLoop();
+
+    // Initial state
+    snapToIndex(0, true);
+    document.getElementById("piece-counter").textContent =
+      `01 / 0${pieces.length}`;
+
+    // Run intro
+    runIntro();
+  });
+  </script>
+</body>
+</html>
